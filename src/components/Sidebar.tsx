@@ -29,7 +29,8 @@ import {
   Database,
   Menu,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  LogOut
 } from 'lucide-react';
 import { SiteId } from '../types';
 
@@ -38,9 +39,10 @@ interface SidebarProps {
   setCurrentTab: (tab: string) => void;
   selectedSite: SiteId;
   onOpenMobileMenu?: () => void;
+  onLogout?: () => void;
 }
 
-export default function Sidebar({ currentTab, setCurrentTab, selectedSite }: SidebarProps) {
+export default function Sidebar({ currentTab, setCurrentTab, selectedSite, onLogout }: SidebarProps) {
   // Helper to determine text and icons based on active classes
   const getLinkClass = (tabId: string) => {
     const isSelected = currentTab === tabId;
@@ -174,6 +176,15 @@ export default function Sidebar({ currentTab, setCurrentTab, selectedSite }: Sid
           <h4 className="text-xs font-semibold text-white truncate">Youssef Admin</h4>
           <p className="text-[10px] text-[#93A392] truncate">Directeur Général</p>
         </div>
+        {onLogout && (
+          <button 
+            onClick={onLogout}
+            title="Se déconnecter de l'administration"
+            className="p-2 text-[#93A392] hover:text-white hover:bg-white/10 rounded-lg transition-all cursor-pointer outline-hidden shrink-0"
+          >
+            <LogOut className="w-4.5 h-4.5" />
+          </button>
+        )}
       </div>
     </aside>
   );

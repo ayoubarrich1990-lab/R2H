@@ -20,9 +20,10 @@ import { initialSites } from '../initialData';
 
 interface SettingsViewProps {
   selectedSite: SiteId;
+  dbStatus: { isConfigured: boolean; dbInitialized: boolean; error: string | null; maskedUrl: string | null } | null;
 }
 
-export default function SettingsView({ selectedSite }: SettingsViewProps) {
+export default function SettingsView({ selectedSite, dbStatus }: SettingsViewProps) {
   const [ticketPrice, setTicketPrice] = useState('2500'); // MAD/m²
   const [earlyBirdDiscount, setEarlyBirdDiscount] = useState('15');
   const [backupStatus, setBackupStatus] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export default function SettingsView({ selectedSite }: SettingsViewProps) {
       setBackupStatus('Fichier R2H_Backup_2026_05_22.json compilé avec succès et téléversé.');
     }, 2000);
   };
+
 
   return (
     <div id="settings-view" className="flex-1 overflow-y-auto bg-slate-50/50 p-6 space-y-6">
@@ -90,15 +92,63 @@ export default function SettingsView({ selectedSite }: SettingsViewProps) {
 
         {/* Database administration backup properties */}
         <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-xs space-y-4">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 font-display flex items-center gap-1.5">
-            <Database className="w-4 h-4 text-blue-500" />
-            <span>Administration des Données</span>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 font-display flex items-center gap-1.5 justify-between">
+            <div className="flex items-center gap-1.5">
+              <Database className="w-4 h-4 text-blue-500" />
+              <span>Base de Données Vercel Postgres</span>
+            </div>
+            {dbStatus?.isConfigured ? (
+              <span className="text-[9px] px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-full font-bold flex items-center gap-1">
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                Opérationnel
+              </span>
+            ) : (
+              <span className="text-[9px] px-2 py-0.5 bg-amber-50 text-amber-600 rounded-full font-bold">
+                Bac à Sable Local
+              </span>
+            )}
           </h3>
 
           <div className="space-y-4 text-xs text-slate-700 font-sans">
-            <p className="text-slate-500 leading-relaxed font-medium">
-              Le back-office stocke de manière sécurisée les fiches clients et stand maps. Générez des archives régulières en cas de sinistre.
-            </p>
+            {dbStatus?.isConfigured ? (
+              <div className="space-y-2.5">
+                <div className="p-3 bg-emerald-50/40 border border-emerald-100 rounded-lg space-y-1.5">
+                  <p className="font-bold text-emerald-800 text-[11px] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600" />
+                    <span>Synchronisation Cloud Active</span>
+                  </p>
+                  <p className="text-[10px] text-slate-500 leading-relaxed">
+                    Toutes les modifications sur vos stands, prospects, factures et campagnes marketing IA sont enregistrées directement dans votre instance Vercel Postgres en temps réel.
+                  </p>
+                </div>
+                
+                <div className="space-y-1 font-mono text-[10px] bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">URI de la Base :</span>
+                    <span className="font-bold text-slate-700 truncate max-w-[200px]" title={dbStatus.maskedUrl || ''}>
+                      {dbStatus.maskedUrl}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-200/50 pt-1 mt-1">
+                    <span className="text-slate-400">Tables Liées :</span>
+                    <span className="font-bold text-slate-700">stands, contacts, transactions, campaigns, tasks</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="p-3 bg-amber-50/40 border border-amber-100 rounded-lg space-y-1.5">
+                  <p className="font-bold text-amber-800 text-[11px] flex items-center gap-1.5">
+                    <AlertCircle className="w-4.5 h-4.5 text-amber-600 shrink-0" />
+                    <span>En attente de connexion Vercel</span>
+                  </p>
+                  <p className="text-[10px] text-slate-500 leading-relaxed">
+                    Le portail fonctionne actuellement de manière autonome avec stockage local (localStorage). 
+                    Pour le lier à votre base Vercel Postgres, définissez la variable d'environnement <strong>DATABASE_URL</strong> dans la configuration de votre application AI Studio.
+                  </p>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-2">
               <button 
@@ -109,7 +159,7 @@ export default function SettingsView({ selectedSite }: SettingsViewProps) {
               </button>
               <button 
                 onClick={() => {
-                  if (confirm("Êtes-vous sûr de vouloir supprimer les modifications et restaurer les données par défaut ?\nCette action est irréversible.")) {
+                  if (confirm("Êtes-vous sûr de vouloir vider le stockage local et resynchroniser depuis la base ?\nCette action rafraîchira la page.")) {
                     localStorage.clear();
                     window.location.reload();
                   }

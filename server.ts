@@ -7,6 +7,12 @@ import express from 'express';
 import path from 'path';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
+import { 
+  getDatabaseStatus, 
+  loadUserDataFromDatabase, 
+  saveUserDataToDatabase,
+  initializeDatabaseSchema
+} from './db';
 
 // Load environment variables
 dotenv.config();
@@ -20,6 +26,57 @@ app.use(express.json());
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
+
+// --- Vercel Database Sync Endpoints ---
+
+// Get DB connection and configuration status
+app.get('/api/db/status', (req, res) => {
+  try {
+    const status = getDatabaseStatus();
+    res.json(status);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message || String(err) });
+  }
+});
+
+// Load all datasets from Vercel Postgres
+app.get('/api/db/load', async (req, res) => {
+  try {
+    const status = getDatabaseStatus();
+    if (!status.isConfigured) {
+      res.json({ success: false, configured: false, message: 'DATABASE_URL non configurée' });
+      return;
+    }
+    const data = await loadUserDataFromDatabase();
+    if (data) {
+      res.json({ success: true, configured: true, data });
+    } else {
+      res.status(500).json({ success: false, configured: true, error: 'Échec du chargement des données depuis PostgreSQL' });
+    }
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message || String(err) });
+  }
+});
+
+// Save / sync full state to Vercel Postgres
+app.post('/api/db/save', async (req, res) => {
+  try {
+    const status = getDatabaseStatus();
+    if (!status.isConfigured) {
+      res.json({ success: false, configured: false, message: 'DATABASE_URL non configurée' });
+      return;
+    }
+    const success = await saveUserDataToDatabase(req.body);
+    if (success) {
+      res.json({ success: true });
+    } else {
+      res.status(500).json({ success: false, error: 'Échec de la sauvegarde des données dans PostgreSQL' });
+    }
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message || String(err) });
+  }
+});
+
 
 // Lazy-loaded Gemini SDK client
 let aiClient: GoogleGenAI | null = null;
@@ -110,6 +167,19 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
+
+  // Try to initialize database schema on startup
+  initializeDatabaseSchema()
+    .then((success) => {
+      if (success) {
+        console.log('[Postgres DB] Database schema successfully verified.');
+      } else {
+        console.log('[Postgres DB] Database connection not active or configured.');
+      }
+    })
+    .catch((err) => {
+      console.error('[Postgres DB] Async schema boot failed raw:', err);
+    });
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[Back Office HTTP Server] Running at http://localhost:${PORT}`);
