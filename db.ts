@@ -24,10 +24,34 @@ let connectionError: string | null = null;
 let dbPool: pg.Pool | null = null;
 
 /**
+ * Helper to validate if a string is a malformed placeholder or a real PG connection URL
+ */
+function isValidConnectionString(str: string | undefined): boolean {
+  if (!str) return false;
+  return str.startsWith('postgres://') || str.startsWith('postgresql://');
+}
+
+/**
+ * Returns the resolved connection string, filtering out placeholder text
+ */
+export function getConnectionString(): string | null {
+  const dbUrl = process.env.DATABASE_URL;
+  const pgUrl = process.env.POSTGRES_URL;
+
+  if (isValidConnectionString(dbUrl)) {
+    return dbUrl!;
+  }
+  if (isValidConnectionString(pgUrl)) {
+    return pgUrl!;
+  }
+  return null;
+}
+
+/**
  * Lazy-loads and returns the Postgres connection pool
  */
 export function getDbPool(): pg.Pool | null {
-  const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const connectionString = getConnectionString();
   
   if (!connectionString) {
     return null;
@@ -541,7 +565,7 @@ export async function saveUserDataToDatabase(data: {
  * Returns diagnostic metadata about connection status
  */
 export function getDatabaseStatus() {
-  const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const connectionString = getConnectionString();
   return {
     isConfigured: !!connectionString,
     dbInitialized,
