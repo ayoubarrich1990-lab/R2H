@@ -15,6 +15,9 @@ import {
 
 const { Pool } = pg;
 
+// Prevent "self-signed certificate in certificate chain" errors globally for DB connections
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
 // Flag to track database initialization
 let dbInitialized = false;
 let connectionError: string | null = null;
